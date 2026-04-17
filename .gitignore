@@ -1,0 +1,13 @@
+# Ignore environment variable files
+.env
+
+# Ignore all VS Code settings
+.vscode/*
+
+# BUT allow the extensions recommendations file
+!.vscode/extensions.json
+
+# Ignore macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
