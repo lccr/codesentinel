@@ -5,55 +5,94 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+	"os/exec" 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 )
 
 func main(){
-	modelID := os.Getenv("CODESENTINEL_MODEL")
-	if len(os.Args) > 2 {
-		modelID = os.Args[2]
+	if len(os.Args) < 2 {
+        fmt.Println("Usage: codesentinel <task>")
+        os.Exit(1)
+    }
+    result, err := runCodeActLoop(os.Args[1])
+    if err != nil {
+        fmt.Println("Error:", err)
+        os.Exit(1)
+    }
+    fmt.Println(result)
+	
+}
+
+func runCodeActLoop(task string) (string, error) {
+	maxIterations := 5
+	conversation := []anthropic.MessageParam{}
+	conversation = append(conversation, anthropic.NewUserMessage(anthropic.NewTextBlock(task)))
+    for range maxIterations {
+        resp, err := chatWithAnthropic(conversation)
+		if err != nil {
+			return "", fmt.Errorf("Error chatting with Anthropic: %v", err) 
+		}
+		conversation = append(conversation, anthropic.NewAssistantMessage(anthropic.NewTextBlock(resp)))
+		cmdOutput, err := runCmdFromResp(resp)
+		if err != nil {
+			return "", fmt.Errorf("Error running command from response: %v", err)
+		}
+		if cmdOutput != "" {
+			conversation = append(conversation, anthropic.NewUserMessage(anthropic.NewTextBlock(cmdOutput)))
+		} else {
+			return resp, nil
+		}
+    }
+    return "", fmt.Errorf("max iterations reached")
+}
+
+func runCmdFromResp(response string) (string, error) {
+	hasCode := strings.Contains(response, "```")
+	if hasCode {
+		parts := strings.Split(response, "```")
+		if len(parts) < 3 {
+			return "", fmt.Errorf("Error: response contains code block but is not properly formatted.")
+		}
+		code := parts[1]
+		// remove first line (language tag like "bash" or "go")
+		if idx := strings.Index(code, "\n"); idx != -1 {
+			code = code[idx+1:]
+		}
+		cmd := exec.Command("bash", "-c", code)
+		output, _ := cmd.CombinedOutput()		
+		return string(output), nil
 	}
-	if modelID == "" {
-		fmt.Println("Error: model not set. Use CODESENTINEL_MODEL env var or pass it as argument.")
-		os.Exit(1)
+	return "", nil
+}
+
+func chatWithAnthropic(conversation []anthropic.MessageParam) (string, error) {
+	modelID := anthropic.ModelClaudeHaiku4_5_20251001
+	modelIDEnv := os.Getenv("CODESENTINEL_ANTHROPIC_MODEL")
+	if modelIDEnv != "" {
+		modelID = modelIDEnv
 	}
 	var maxTokens int64 = 1024
-	maxTokensEnv := os.Getenv("CODESENTINEL_MAX_TOKENS")
-	if maxTokensEnv != "" {		
+	maxTokensEnv := os.Getenv("CODESENTINEL_ANTHROPIC_MAX_TOKENS")
+	if maxTokensEnv != "" {
 		parsed, err := strconv.ParseInt(maxTokensEnv, 10, 64)
 		if err != nil {
-			fmt.Println("Error: invalid max tokens value.")
-			os.Exit(1)
+			return "", fmt.Errorf("Error: invalid max tokens value.")
 		}
 		maxTokens = parsed
-	}	
-
-	if len(os.Args) < 2 {
-		fmt.Println("Error: prompt required as first argument.")
-		os.Exit(1)
 	}
-	prompt := os.Args[1]
-	if prompt == "" {
-		fmt.Println("Error: prompt not set. Pass it as the first argument.")
-		os.Exit(1)
-	}
-
 	client := anthropic.NewClient(
 		option.WithAPIKey(os.Getenv("ANTHROPIC_API_KEY")),
 	)
 	resp, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{
 		MaxTokens: maxTokens,
-		Messages: []anthropic.MessageParam{
-			anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
-		},
-		Model: anthropic.ModelClaudeSonnet4_6,
+		Messages:  conversation,
+		Model:     modelID,
 	})
-
 	if err != nil {
-		fmt.Println("Error calling Anthropic API:", err)
-		os.Exit(1)
+		return "", fmt.Errorf("Error calling Anthropic API: %v", err)
 	}
-	fmt.Println(resp.Content[0].Text)
+	return resp.Content[0].Text, nil
 }
 
