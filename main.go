@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -13,17 +14,38 @@ import (
 )
 
 func main(){
+
 	if len(os.Args) < 2 {
-        fmt.Println("Usage: codesentinel <task>")
-        os.Exit(1)
-    }
-    result, err := runCodeActLoop(os.Args[1])
-    if err != nil {
-        fmt.Println("Error:", err)
-        os.Exit(1)
-    }
-    fmt.Println(result)
-	
+		fmt.Println("Usage: go run . <path/to/scan>")
+		return
+	}
+	pathToScan := os.Args[1]
+	files, err := os.ReadDir(pathToScan)
+	if err != nil {
+		fmt.Printf("Error reading directory: %v\n", err)
+		return
+	}
+	for _, file := range files {
+		if file.IsDir() {
+			continue
+		}
+		filePath := filepath.Join(pathToScan, file.Name())
+		contentBytes, err := os.ReadFile(filePath)
+		if err != nil {
+			fmt.Printf("Error reading file %s: %v\n", file.Name(), err)
+			continue
+		}
+		content := string(contentBytes)
+		findings := scanForSecrets(content)
+		if len(findings) > 0 {
+			fmt.Println("========================================")			
+			fmt.Printf("Findings in file: %s\n", file.Name())
+			for _, finding := range findings {
+				fmt.Printf(" - Finding,Rule:%v, Line:%v, Content:%v\n", finding.RuleName, finding.Line, finding.Content)
+			}
+		}
+		fmt.Println("")
+	}	
 }
 
 func runCodeActLoop(task string) (string, error) {
@@ -109,4 +131,5 @@ func chatWithAnthropic(conversation []anthropic.MessageParam) (string, error) {
 	}
 	return resp.Content[0].Text, nil
 }
+
 
