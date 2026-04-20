@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
-	"os/exec" 
+	"time"
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 )
@@ -61,6 +62,7 @@ func runCmdFromResp(response string) (string, error) {
 			code = code[idx+1:]
 		}
 		cmd := exec.Command("bash", "-c", code)
+		// error intentionally ignored — command failure is fed back to LLM as context for next iteration
 		output, _ := cmd.CombinedOutput()		
 		return string(output), nil
 	}
@@ -78,14 +80,26 @@ func chatWithAnthropic(conversation []anthropic.MessageParam) (string, error) {
 	if maxTokensEnv != "" {
 		parsed, err := strconv.ParseInt(maxTokensEnv, 10, 64)
 		if err != nil {
-			return "", fmt.Errorf("Error: invalid max tokens value.")
+			return "", fmt.Errorf("Error: invalid CODESENTINEL_ANTHROPIC_MAX_TOKENS enviroment value.")
 		}
 		maxTokens = parsed
 	}
 	client := anthropic.NewClient(
 		option.WithAPIKey(os.Getenv("ANTHROPIC_API_KEY")),
 	)
-	resp, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{
+	contextTimeOutSecs := 30
+	contextTimeOutSecsEnv := os.Getenv("CODESENTINEL_ANTHROPIC_TIMEOUT")
+	if contextTimeOutSecsEnv != "" {
+		parsed, err := strconv.Atoi(contextTimeOutSecsEnv)
+		if err != nil {
+			return "", fmt.Errorf("Error: invalid CODESENTINEL_ANTHROPIC_TIMEOUT enviroment value.")
+		}
+		contextTimeOutSecs = parsed
+	}
+	timeout := time.Second * time.Duration(contextTimeOutSecs)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	resp, err := client.Messages.New(ctx, anthropic.MessageNewParams{
 		MaxTokens: maxTokens,
 		Messages:  conversation,
 		Model:     modelID,
