@@ -38,18 +38,51 @@ func main(){
 		content := string(contentBytes)
 		findings := scanForSecrets(content)
 		if len(findings) > 0 {
-			fmt.Println("========================================")			
-			fmt.Printf("Findings in file: %s\n", file.Name())
-			for _, finding := range findings {
-				fmt.Printf(" - Finding,Rule:%v, Line:%v, Content:%v\n", finding.RuleName, finding.Line, finding.Content)
+			prompt := buildPrompt(findings, file.Name())
+			analysis, err := runCodeActLoop(prompt)
+			if err != nil {
+				fmt.Printf("Error analyzing findings for file %s: %v\n", file.Name(), err)
+				continue
 			}
+			fmt.Printf("Analysis for file %s:\n%s\n", file.Name(), analysis)
+		}else{
+			fmt.Printf("No findings in file: %s\n", file.Name())
 		}
 		fmt.Println("")
 	}	
 }
 
+func buildPrompt(findings []Finding, fileName string) string {
+	securityAnalystTemplatePath := "prompts/security_analyst_template.txt"	
+	securityAnalystTemplate := "Analyze the following findings from a code scan and provide a detailed security analysis, including potential risks and recommended mitigations:\n\n"
+	_, err := os.Stat(securityAnalystTemplatePath)
+	if err == nil {		
+		contentBytes, err := os.ReadFile(securityAnalystTemplatePath)
+		if err == nil {
+			securityAnalystTemplate = string(contentBytes)
+		}	
+	}
+	
+	var sbPrompt strings.Builder
+	sbPrompt.WriteString(securityAnalystTemplate)
+	fmt.Fprintf(&sbPrompt, "Findings in file: %s\n", fileName)	
+	for _, finding := range findings {
+		fmt.Fprintf(&sbPrompt, "- Line %d: %s\n", finding.Line, finding.Content)
+	}	
+	return sbPrompt.String()
+
+}
+
 func runCodeActLoop(task string) (string, error) {
 	maxIterations := 5
+	maxIterationsEnv := os.Getenv("CODESENTINEL_MAX_LLM_ITERATIONS")
+	if maxIterationsEnv != "" {
+		parsed, err := strconv.Atoi(maxIterationsEnv)
+		if err != nil {
+			return "", fmt.Errorf("Error: invalid CODESENTINEL_MAX_LLM_ITERATIONS environment value.")
+		}
+		maxIterations = parsed
+	}
 	conversation := []anthropic.MessageParam{}
 	conversation = append(conversation, anthropic.NewUserMessage(anthropic.NewTextBlock(task)))
     for range maxIterations {
