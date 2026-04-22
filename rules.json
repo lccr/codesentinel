@@ -1,0 +1,27 @@
+ [
+    {
+        "name": "API Key",
+        "is_regex": false,
+        "pattern": "api_key"
+    },
+    {
+        "name": "Password",
+        "is_regex": false,
+        "pattern": "password"
+    },
+    {
+        "name": "Secret",
+        "is_regex": false,
+        "pattern": "secret"
+    },
+    {
+        "name": "Token",
+        "is_regex": false,
+        "pattern": "token"
+    },
+    {
+        "name": "Private Key",
+        "is_regex": false,
+        "pattern": "private_key"
+    }
+]

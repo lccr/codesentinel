@@ -11,6 +11,7 @@ import (
 	"time"
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+	"encoding/json"
 )
 
 func main(){
@@ -25,6 +26,10 @@ func main(){
 		fmt.Printf("Error reading directory: %v\n", err)
 		return
 	}
+	rules, err := loadRules()
+	if err != nil {
+		return
+	}
 	for _, file := range files {
 		if file.IsDir() {
 			continue
@@ -36,7 +41,7 @@ func main(){
 			continue
 		}
 		content := string(contentBytes)
-		findings := scanForSecrets(content)
+		findings := ScanForPatterns(content, rules)		
 		if len(findings) > 0 {
 			prompt := buildPrompt(findings, file.Name())
 			analysis, err := runCodeActLoop(prompt)
@@ -163,6 +168,24 @@ func chatWithAnthropic(conversation []anthropic.MessageParam) (string, error) {
 		return "", fmt.Errorf("Error calling Anthropic API: %v", err)
 	}
 	return resp.Content[0].Text, nil
+}
+
+func loadRules() ([]ScanRule, error) {
+	rules := []ScanRule{}
+	rulesFilePath := "rules.json"
+	_, err := os.Stat(rulesFilePath)
+	if err != nil {
+		return nil, fmt.Errorf("Rules file not found: %v", err)
+	}
+	contentBytes, err := os.ReadFile(rulesFilePath)
+	if err != nil {
+		return nil, fmt.Errorf("Error reading rules file: %v", err)
+	}
+	err = json.Unmarshal(contentBytes, &rules)
+	if err != nil {
+		return nil, fmt.Errorf("Error parsing rules file: %v", err)
+	}
+	return rules, nil
 }
 
 
