@@ -13,14 +13,34 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"encoding/json"
 )
+func main() {
+    if len(os.Args) < 3 {
+        fmt.Println("Usage:")
+        fmt.Println("  go run . scan <path/to/scan>")
+        fmt.Println("  go run . agent <task>")
+        os.Exit(1)
+    }
 
-func main(){
+    mode := os.Args[1]
+    input := os.Args[2]
 
-	if len(os.Args) < 2 {
-		fmt.Println("Usage: go run . <path/to/scan>")
-		return
-	}
-	pathToScan := os.Args[1]
+    switch mode {
+    case "scan":
+        runScanMode(input)
+    case "agent":
+        agentResult, err := runCodeActLoop(input)
+		if err != nil {
+			fmt.Printf("Error running agent task: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Agent result:\n%s\n", agentResult)
+    default:
+        fmt.Printf("Unknown mode: %s\n", mode)
+		os.Exit(1)
+    }
+}
+
+func runScanMode(pathToScan string){
 	files, err := os.ReadDir(pathToScan)
 	if err != nil {
 		fmt.Printf("Error reading directory: %v\n", err)
@@ -28,6 +48,7 @@ func main(){
 	}
 	rules, err := loadRules()
 	if err != nil {
+		fmt.Printf("Error loading rules: %v\n", err)
 		return
 	}
 	for _, file := range files {
