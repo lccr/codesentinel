@@ -27,6 +27,13 @@ func TestApplyScanRules(t *testing.T) {
             rules:    []ScanRule{{Name: "API Key", IsRegex: false, Pattern: "api_key"}},
             expected: 1,
         },
+        {
+            name:     "detects regex pattern",
+            input:    "secret = \"ABC123\"",
+            rules:    []ScanRule{{Name: "API Key", IsRegex: true, Pattern: "(?i)(api_key|password|secret|token)\\s*[:=]\\s*[\"'][^\"']{4,}[\"']"}},
+            expected: 1,
+        },
+
     }
 
     for _, tt := range tests {

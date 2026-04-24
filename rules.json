@@ -23,5 +23,10 @@
         "name": "Private Key",
         "is_regex": false,
         "pattern": "private_key"
+    },
+    {
+        "name": "Hardcoded Secret Value",
+        "is_regex": true,
+        "pattern": "(?i)(api_key|password|secret|token)\\s*[:=]\\s*[\"'][^\"']{8,}[\"']"
     }
 ]

@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"strings"
+	"regexp"
+)
 
 type ScanRule struct {
     Name    string `json:"name"`
@@ -17,16 +20,28 @@ type Finding struct {
 func ScanForPatterns(text string, rules []ScanRule) []Finding {
 	lines := strings.Split(text, "\n")
 	findings := []Finding{}
-
-	// simple and basic scanning logic: check if any line contains any of the patterns defined in the rules
 	for i, line := range lines {
 		for _, rule := range rules {
-			if strings.Contains(strings.ToLower(line), strings.ToLower(rule.Pattern)) {
-				findings = append(findings, Finding{
-					RuleName: rule.Name,
-					Line: i+1,
-					Content: line,
-				})
+			if rule.IsRegex {
+				matched, err := regexp.MatchString(rule.Pattern, line)
+				if err != nil {
+					continue
+				}
+				if matched {
+					findings = append(findings, Finding{
+						RuleName: rule.Name,
+						Line: i+1,
+						Content: line,
+					})
+				}
+			} else {
+				if strings.Contains(strings.ToLower(line), strings.ToLower(rule.Pattern)) {
+					findings = append(findings, Finding{
+						RuleName: rule.Name,
+						Line: i+1,
+						Content: line,
+					})
+				}
 			}
 		}
 	}

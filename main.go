@@ -79,7 +79,11 @@ func runScanMode(pathToScan string){
 }
 
 func buildPrompt(findings []Finding, fileName string) string {
-	securityAnalystTemplatePath := "prompts/security_analyst_template.txt"	
+	securityAnalystTemplatePath := "prompts/security_analyst_template.txt"
+	securityAnalystTemplatePathEnv := os.Getenv("CODESENTINEL_PROMPT_TEMPLATE_PATH")
+	if securityAnalystTemplatePathEnv != "" {
+		securityAnalystTemplatePath = securityAnalystTemplatePathEnv
+	}	
 	securityAnalystTemplate := "Analyze the following findings from a code scan and provide a detailed security analysis, including potential risks and recommended mitigations:\n\n"
 	_, err := os.Stat(securityAnalystTemplatePath)
 	if err == nil {		
@@ -193,7 +197,12 @@ func chatWithAnthropic(conversation []anthropic.MessageParam) (string, error) {
 
 func loadRules() ([]ScanRule, error) {
 	rules := []ScanRule{}
+	
 	rulesFilePath := "rules.json"
+	rulesFilePathEnv := os.Getenv("CODESENTINEL_PROMPT_TEMPLATE_PATH")
+	if rulesFilePathEnv != "" {
+		rulesFilePath = rulesFilePathEnv
+	}
 	_, err := os.Stat(rulesFilePath)
 	if err != nil {
 		return nil, fmt.Errorf("Rules file not found: %v", err)
