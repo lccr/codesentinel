@@ -99,3 +99,19 @@ Set `is_regex: true` to use the pattern as a regular expression instead of a pla
 Edit `prompts/security_analyst_template.txt` to customize how the AI analyzes findings. The template is loaded at runtime — no recompilation needed.
 
 ## Project structure
+codesentinel/
+├── main.go                              # entry point, mode switching
+├── scanner.go                           # pattern scanner, rules loader
+├── scanner_test.go                      # scanner unit tests
+├── main_test.go                         # main functions unit tests
+├── rules.json                           # scan rules config
+└── prompts/
+└──── security_analyst_template.txt      # AI prompt template
+
+## Design choices
+
+CodeSentinel uses a two-phase approach: fast static pattern matching for a first pass, followed by AI-powered analysis only on files with findings. This minimizes API costs and keeps the tool fast for large codebases.
+
+The CodeAct paradigm allows the agent mode to not just identify issues but investigate and remediate them — for example, tracing when a secret was introduced in git history or verifying that a fix was applied correctly.
+
+Scan rules and prompt templates are externalized as configuration files, allowing teams to customize detection patterns and analysis behavior without modifying or recompiling the source code.
